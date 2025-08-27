@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EconStat Assistant - Bierens P&S Helper</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-chtml.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            border-radius: 10px;
+            padding: 30px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #2c3e50;
+            text-align: center;
+            margin-bottom: 10px;
+        }
+        .subtitle {
+            text-align: center;
+            color: #7f8c8d;
+            margin-bottom: 30px;
+            font-style: italic;
+        }
+        .section {
+            margin: 30px 0;
+            padding: 20px;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            background-color: #fafafa;
+        }
+        .section h3 {
+            color: #34495e;
+            margin-top: 0;
+        }
+        textarea, input[type="file"] {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+            margin-bottom: 15px;
+        }
+        textarea {
+            height: 100px;
+            resize: vertical;
+        }
+        button {
+            background-color: #3498db;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.3s;
+        }
+        button:hover {
+            background-color: #2980b9;
+        }
+        button:disabled {
+            background-color: #bdc3c7;
+            cursor: not-allowed;
+        }
+        .response {
+            margin-top: 20px;
+            padding: 20px;
+            border-radius: 5px;
+            display: none;
+        }
+        .response.success {
+            background-color: #d5f4e6;
+            border-left: 4px solid #27ae60;
+        }
+        .response.error {
+            background-color: #f8d7da;
+            border-left: 4px solid #e74c3c;
+        }
+        .loading {
+            text-align: center;
+            color: #7f8c8d;
+            font-style: italic;
+        }
+        .sources {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #e0e0e0;
+            font-size: 12px;
+            color: #7f8c8d;
+        }
+        .example-questions {
+            background-color: #e8f4f8;
+            padding: 15px;
+            border-radius: 5px;
+            margin-top: 20px;
+        }
+        .example-questions h4 {
+            margin-top: 0;
+            color: #2c3e50;
+        }
+        .example-questions ul {
+            margin: 10px 0;
+            padding-left: 20px;
+        }
+        .example-questions li {
+            margin: 5px 0;
+            cursor: pointer;
+            color: #3498db;
+        }
+        .example-questions li:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📊 EconStat Assistant</h1>
+        <p class="subtitle">Your AI helper for Probability & Statistics using Bierens textbook</p>
+        
+        <!-- Question Section -->
+        <div class="section">
+            <h3>💭 Ask a Conceptual Question</h3>
+            <textarea id="questionText" placeholder="e.g., 'Explain the intuition behind the Radon-Nikodym theorem' or 'What's the difference between weak and strong consistency?'"></textarea>
+            <button onclick="askQuestion()">Ask Question</button>
+            
+            <div class="example-questions">
+                <h4>Example Questions:</h4>
+                <ul>
+                    <li onclick="setQuestion('Explain the intuition behind sigma-algebras in probability theory')">Explain the intuition behind sigma-algebras in probability theory</li>
+                    <li onclick="setQuestion('What is the Radon-Nikodym theorem and why is it important in econometrics?')">What is the Radon-Nikodym theorem and why is it important in econometrics?</li>
+                    <li onclick="setQuestion('Difference between convergence in probability and almost sure convergence')">Difference between convergence in probability and almost sure convergence</li>
+                    <li onclick="setQuestion('How does the Central Limit Theorem apply to econometric estimators?')">How does the Central Limit Theorem apply to econometric estimators?</li>
+                </ul>
+            </div>
+        </div>
+        
+        <!-- File Upload Section -->
+        <div class="section">
+            <h3>📄 Upload a Problem</h3>
+            <p>Upload a PDF of a problem from your homework or lecture notes, and I'll help you understand the approach.</p>
+            <input type="file" id="problemFile" accept=".pdf">
+            <button onclick="uploadProblem()">Analyze Problem</button>
+        </div>
+        
+        <!-- Response Area -->
+        <div id="responseArea" class="response">
+            <div id="responseContent"></div>
+            <div id="sourcesContent" class="sources"></div>
+        </div>
+    </div>
+
+    <script>
+        function setQuestion(question) {
+            document.getElementById('questionText').value = question;
+        }
+        
+        function askQuestion() {
+            const question = document.getElementById('questionText').value.trim();
+            if (!question) {
+                showError('Please enter a question');
+                return;
+            }
+            
+            showLoading('Thinking about your question...');
+            
+            const formData = new FormData();
+            formData.append('question', question);
+            
+            fetch('/ask', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    showError(data.error);
+                } else {
+                    showSuccess(data.answer, data.sources);
+                }
+            })
+            .catch(error => {
+                showError('Error connecting to the server');
+            });
+        }
+        
+        function uploadProblem() {
+            const fileInput = document.getElementById('problemFile');
+            if (!fileInput.files[0]) {
+                showError('Please select a PDF file');
+                return;
+            }
+            
+            showLoading('Analyzing your problem...');
+            
+            const formData = new FormData();
+            formData.append('problem_file', fileInput.files[0]);
+            
+            fetch('/upload_problem', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    showError(data.error);
+                } else {
+                    const content = `
+                        <h4>Problem Analysis:</h4>
+                        <div style="background: #f8f9fa; padding: 15px; border-radius: 5px; margin: 10px 0;">
+                            <strong>Extracted Text (preview):</strong><br>
+                            ${data.problem_text}
+                        </div>
+                        <div style="margin-top: 20px;">
+                            <strong>Analysis & Guidance:</strong><br>
+                            ${data.analysis.replace(/\n/g, '<br>')}
+                        </div>
+                    `;
+                    showSuccess(content);
+                }
+            })
+            .catch(error => {
+                showError('Error uploading file');
+            });
+        }
+        
+        function showLoading(message) {
+            const responseArea = document.getElementById('responseArea');
+            const responseContent = document.getElementById('responseContent');
+            
+            responseContent.innerHTML = `<div class="loading">${message}</div>`;
+            responseArea.className = 'response';
+            responseArea.style.display = 'block';
+        }
+        
+        function showSuccess(content, sources = null) {
+            const responseArea = document.getElementById('responseArea');
+            const responseContent = document.getElementById('responseContent');
+            const sourcesContent = document.getElementById('sourcesContent');
+            
+            responseContent.innerHTML = content;
+            responseArea.className = 'response success';
+            responseArea.style.display = 'block';
+            
+            if (sources && sources.length > 0) {
+                sourcesContent.innerHTML = `<strong>Sources:</strong> ${sources.join(', ')}`;
+            } else {
+                sourcesContent.innerHTML = '';
+            }
+            
+            // Re-render math equations
+            if (window.MathJax) {
+                MathJax.typesetPromise([responseArea]);
+            }
+        }
+        
+        function showError(message) {
+            const responseArea = document.getElementById('responseArea');
+            const responseContent = document.getElementById('responseContent');
+            const sourcesContent = document.getElementById('sourcesContent');
+            
+            responseContent.innerHTML = `<strong>Error:</strong> ${message}`;
+            sourcesContent.innerHTML = '';
+            responseArea.className = 'response error';
+            responseArea.style.display = 'block';
+        }
+        
+        // Allow Enter key to submit question
+        document.getElementById('questionText').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter' && e.ctrlKey) {
+                askQuestion();
+            }
+        });
+    </script>
+</body>
+</html>
